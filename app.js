@@ -1282,6 +1282,19 @@
     fb.app = null;
   }
 
+  var connectSeq = 0;
+
+  function failConnect(msg) {
+    if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
+    detachFirebase();
+    try { localStorage.removeItem(FB_KEY); } catch (e) {}
+    setMode('demo');
+    setFbStatus(msg, 'err');
+    if (els.fbModal.classList.contains('hidden')) {
+      toast('Firebase 연결에 실패했어요 — ⚙️ 설정에서 안내를 확인해 주세요.');
+    }
+  }
+
   function connectFirebase(cfg, opts) {
     opts = opts || {};
     if (!cfg || typeof cfg !== 'object') {
@@ -1292,20 +1305,39 @@
       setFbStatus('firebaseConfig에 databaseURL이 없어요.\nFirebase 콘솔 → Realtime Database를 먼저 만들고 설정 코드를 다시 복사해 주세요.', 'err');
       return Promise.resolve(false);
     }
+    var seq = ++connectSeq;
+    fb._toasted = false;
+    if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
     setMode('connecting');
-    if (!opts.auto) setFbStatus('Firebase SDK를 불러오는 중…', 'info');
+    setFbStatus('Firebase SDK를 불러오는 중…', 'info');
 
     return ensureSdk().then(function () {
+      if (seq !== connectSeq) return false;
       detachFirebase();
       fb.app = window.firebase.initializeApp(cfg);
       fb.db = window.firebase.database(fb.app);
       fb.ref = fb.db.ref('agents');
       fb.infoRef = fb.db.ref('.info/connected');
 
+      var markLive = function () {
+        if (seq !== connectSeq) return;
+        if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
+        try { localStorage.setItem(FB_KEY, JSON.stringify(cfg)); } catch (e) {}
+        setMode('live');
+        setFbStatus('LIVE 연결 완료 — agents 경로를 구독 중이에요.', 'ok');
+        if (!opts.auto && !fb._toasted) {
+          fb._toasted = true;
+          toast('LIVE 모드로 연결했어요! 🔥');
+          setTimeout(function () {
+            if (fb.mode === 'live' && seq === connectSeq) closeFbModal();
+          }, 1100);
+        }
+      };
+
       fb.infoRef.on('value', function (snap) {
+        if (seq !== connectSeq) return;
         if (snap.val() === true) {
-          setMode('live');
-          setFbStatus('LIVE 연결 완료 — agents 경로를 구독 중이에요.', 'ok');
+          markLive();
         } else if (fb.mode === 'live') {
           setMode('connecting');
           setFbStatus('연결이 잠깐 끊겨 다시 연결하는 중…', 'info');
@@ -1314,6 +1346,7 @@
 
       fb.valueRef = fb.ref;
       fb.valueRef.on('value', function (snap) {
+        if (seq !== connectSeq) return;
         var val = snap.val();
         if (val && typeof val === 'object') {
           agents.forEach(function (ag) {
@@ -1321,36 +1354,29 @@
             if (d && typeof d === 'object') applyRemote(ag, d);
           });
         }
-        if (fb.mode !== 'live') {
-          setMode('live');
-          setFbStatus('LIVE 연결 완료 — agents 경로를 구독 중이에요.', 'ok');
-        }
+        markLive();
       }, function (err) {
-        setMode('demo');
-        setFbStatus('구독 오류: ' + (err && err.message ? err.message : err) + '\nRealtime Database 규칙에서 읽기 권한이 있는지 확인해 주세요.', 'err');
+        if (seq !== connectSeq) return;
+        failConnect('구독 오류: ' + (err && err.message ? err.message : err) + '\nFirebase 콘솔에서 Realtime Database를 만들었는지, 규칙에서 읽기 권한이 있는지 확인해 주세요.');
       });
 
-      try { localStorage.setItem(FB_KEY, JSON.stringify(cfg)); } catch (e) {}
-      if (!opts.auto) toast('LIVE 모드로 연결했어요! 🔥');
-
-      if (fb._timer) clearTimeout(fb._timer);
       fb._timer = setTimeout(function () {
-        if (fb.mode === 'connecting') {
-          setMode('demo');
-          setFbStatus('연결 시간이 초과됐어요 — databaseURL, 인터넷 연결, Realtime Database 규칙을 확인해 주세요.', 'err');
+        if (seq !== connectSeq) return;
+        if (fb.mode !== 'live') {
+          failConnect('연결 시간이 초과됐어요 — databaseURL, 인터넷 연결, Realtime Database 규칙을 확인해 주세요.');
         }
       }, 9000);
       return true;
     }).catch(function (err) {
       console.error(err);
-      detachFirebase();
-      setMode('demo');
-      setFbStatus('연결 실패: ' + (err && err.message ? err.message : err), 'err');
+      if (seq !== connectSeq) return false;
+      failConnect('연결 실패: ' + (err && err.message ? err.message : err));
       return false;
     });
   }
 
   function disconnectFirebase() {
+    connectSeq++;
     if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
     detachFirebase();
     try { localStorage.removeItem(FB_KEY); } catch (e) {}
@@ -1624,10 +1650,8 @@
         setFbStatus(err.message, 'err');
         return;
       }
-      setFbStatus('연결하는 중…', 'info');
-      connectFirebase(cfg, {}).then(function (ok) {
-        if (ok) setTimeout(function () { closeFbModal(); }, 900);
-      });
+      setFbStatus('Firebase SDK를 불러오는 중…', 'info');
+      connectFirebase(cfg, {});
     });
     els.fbDisconnect.addEventListener('click', disconnectFirebase);
     els.fbSample.addEventListener('click', copySample);
