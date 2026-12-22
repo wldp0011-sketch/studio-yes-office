@@ -186,6 +186,17 @@
   var meeting = { active: false, saved: null, timer: null };
 
   var FB_KEY = 'studioYesOffice.firebaseConfig.v1';
+  var FB_DISABLED_KEY = 'studioYesOffice.firebaseDisabled.v1';
+  // 기본 Firebase 프로젝트(studio-yes-office) — 설정을 저장하지 않은 기기에서도 바로 LIVE로 연결
+  var DEFAULT_FIREBASE_CONFIG = {
+    apiKey: 'AIzaSyBgeuyr0ue_s4irL7mdvlFI3aFwLwIrLDc',
+    authDomain: 'studio-yes-office.firebaseapp.com',
+    databaseURL: 'https://studio-yes-office-default-rtdb.firebaseio.com',
+    projectId: 'studio-yes-office',
+    storageBucket: 'studio-yes-office.firebasestorage.app',
+    messagingSenderId: '636419546700',
+    appId: '1:636419546700:web:e8b4b37e53c231a1dc9ee9'
+  };
   var fb = { mode: 'demo', app: null, db: null, ref: null, infoRef: null, valueRef: null, _timer: null };
 
   // =========================================================
@@ -1284,13 +1295,13 @@
 
   var connectSeq = 0;
 
-  function failConnect(msg) {
+  function failConnect(msg, quiet) {
     if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
     detachFirebase();
     try { localStorage.removeItem(FB_KEY); } catch (e) {}
     setMode('demo');
     setFbStatus(msg, 'err');
-    if (els.fbModal.classList.contains('hidden')) {
+    if (!quiet && els.fbModal.classList.contains('hidden')) {
       toast('Firebase 연결에 실패했어요 — ⚙️ 설정에서 안내를 확인해 주세요.');
     }
   }
@@ -1322,7 +1333,9 @@
       var markLive = function () {
         if (seq !== connectSeq) return;
         if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
-        try { localStorage.setItem(FB_KEY, JSON.stringify(cfg)); } catch (e) {}
+        if (!opts.builtin) {
+          try { localStorage.setItem(FB_KEY, JSON.stringify(cfg)); } catch (e) {}
+        }
         setMode('live');
         setFbStatus('LIVE 연결 완료 — agents 경로를 구독 중이에요.', 'ok');
         if (!opts.auto && !fb._toasted) {
@@ -1357,20 +1370,20 @@
         markLive();
       }, function (err) {
         if (seq !== connectSeq) return;
-        failConnect('구독 오류: ' + (err && err.message ? err.message : err) + '\nFirebase 콘솔에서 Realtime Database를 만들었는지, 규칙에서 읽기 권한이 있는지 확인해 주세요.');
+        failConnect('구독 오류: ' + (err && err.message ? err.message : err) + '\nFirebase 콘솔에서 Realtime Database를 만들었는지, 규칙에서 읽기 권한이 있는지 확인해 주세요.', !!opts.builtin);
       });
 
       fb._timer = setTimeout(function () {
         if (seq !== connectSeq) return;
         if (fb.mode !== 'live') {
-          failConnect('연결 시간이 초과됐어요 — databaseURL, 인터넷 연결, Realtime Database 규칙을 확인해 주세요.');
+          failConnect('연결 시간이 초과됐어요 — databaseURL, 인터넷 연결, Realtime Database 규칙을 확인해 주세요.', !!opts.builtin);
         }
       }, 9000);
       return true;
     }).catch(function (err) {
       console.error(err);
       if (seq !== connectSeq) return false;
-      failConnect('연결 실패: ' + (err && err.message ? err.message : err));
+      failConnect('연결 실패: ' + (err && err.message ? err.message : err), !!opts.builtin);
       return false;
     });
   }
@@ -1380,6 +1393,7 @@
     if (fb._timer) { clearTimeout(fb._timer); fb._timer = null; }
     detachFirebase();
     try { localStorage.removeItem(FB_KEY); } catch (e) {}
+    try { localStorage.setItem(FB_DISABLED_KEY, '1'); } catch (e) {}
     setMode('demo');
     setFbStatus('DEMO 모드로 돌아왔어요. 브라우저 안에서만 동작해요.', 'info');
     toast('DEMO 모드로 돌아왔어요');
@@ -1461,9 +1475,14 @@
     els.fbModal.classList.remove('hidden');
     try {
       var saved = localStorage.getItem(FB_KEY);
-      if (saved && !els.fbInput.value.trim()) {
-        var cfg = JSON.parse(saved);
+      var cfg = null;
+      if (saved) { try { cfg = JSON.parse(saved); } catch (e) { cfg = null; } }
+      if (!cfg) cfg = DEFAULT_FIREBASE_CONFIG;
+      if (!els.fbInput.value.trim()) {
         els.fbInput.value = 'const firebaseConfig = ' + JSON.stringify(cfg, null, 2) + ';';
+      }
+      if (fb.mode === 'live') {
+        setFbStatus('LIVE 연결 중 — ' + (fb.app && fb.app.options && fb.app.options.projectId ? fb.app.options.projectId : 'Firebase') + ' 프로젝트의 agents 경로를 구독하고 있어요.', 'ok');
       }
     } catch (e) {}
     setTimeout(function () { els.fbInput.focus(); }, 30);
@@ -1650,6 +1669,7 @@
         setFbStatus(err.message, 'err');
         return;
       }
+      try { localStorage.removeItem(FB_DISABLED_KEY); } catch (e) {}
       setFbStatus('Firebase SDK를 불러오는 중…', 'info');
       connectFirebase(cfg, {});
     });
@@ -1683,15 +1703,19 @@
       }).catch(function () {});
     }
 
-    // 저장된 firebaseConfig가 있으면 조용히 자동 연결 시도
+    // 저장된 firebaseConfig가 있으면 그것을 우선 사용하고,
+    // 없으면 기본 Firebase(studio-yes-office)로 조용히 자동 연결 시도.
+    // 사용자가 '연결 해제'를 누른 기기(FB_DISABLED_KEY)는 자동 연결하지 않는다.
     try {
       var saved = localStorage.getItem(FB_KEY);
-      if (saved) {
-        var cfg = JSON.parse(saved);
-        if (cfg && cfg.databaseURL) {
-          setFbStatus('저장된 설정으로 자동 연결하는 중…', 'info');
-          connectFirebase(cfg, { auto: true });
-        }
+      var cfg = null;
+      if (saved) { try { cfg = JSON.parse(saved); } catch (e) { cfg = null; } }
+      if (cfg && cfg.databaseURL) {
+        setFbStatus('저장된 설정으로 자동 연결하는 중…', 'info');
+        connectFirebase(cfg, { auto: true });
+      } else if (!localStorage.getItem(FB_DISABLED_KEY)) {
+        setFbStatus('기본 Firebase로 자동 연결하는 중…', 'info');
+        connectFirebase(DEFAULT_FIREBASE_CONFIG, { auto: true, builtin: true });
       }
     } catch (e) {}
 
