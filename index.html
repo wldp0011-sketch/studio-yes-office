@@ -9,7 +9,7 @@
 <meta property="og:description" content="피비 · 뮤즈 · 닷 · 클로드의 작은 홈오피스 STUDIO YES — 상태와 할 일을 바꿔보고, 회의도 소집해 보세요!">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c98f5a'/%3E%3Crect x='2' y='3' width='12' height='9' fill='%23f2e2c6'/%3E%3Crect x='4' y='5' width='3' height='3' fill='%239F7AEA'/%3E%3Crect x='9' y='5' width='3' height='3' fill='%2310B981'/%3E%3Crect x='4' y='9' width='3' height='2' fill='%23F97316'/%3E%3Crect x='9' y='9' width='3' height='2' fill='%23B45309'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
-<link rel="stylesheet" href="style.css?v=3">
+<link rel="stylesheet" href="style.css?v=4">
 </head>
 <body>
 
@@ -84,9 +84,12 @@
     </section>
 
     <section class="editor card" id="editor">
-      <div class="section-head">
+      <div class="section-head editor-head">
         <h2>✏️ 빠른 편집 <span id="editWho" class="edit-who">피비</span></h2>
-        <span class="section-sub">캐릭터·카드를 클릭해 선택</span>
+        <span class="editor-head-right">
+          <span class="section-sub">카드 클릭 선택</span>
+          <a id="editAppLink" class="btn primary small app-open-btn" target="_blank" rel="noopener noreferrer" aria-label="선택한 에이전트의 앱 열기">↗ 앱 열기</a>
+        </span>
       </div>
       <div class="state-btns" id="stateBtns" role="group" aria-label="상태 변경">
         <button type="button" class="state-btn" data-state="working">💻 작업 중</button>
@@ -167,6 +170,26 @@
     </div>
     <div id="fbStatus" class="fb-status" role="status"></div>
 
+    <details class="fb-spec applink-spec" id="appLinkSpec">
+      <summary>🔗 앱 링크 설정 (카드·빠른 편집의 ↗ 앱 열기 주소)</summary>
+      <p class="applink-desc">
+        <b>↗ 앱 열기</b> 버튼이 이동할 주소예요. 비워 두면 링크 없이 동작하고,
+        피비는 <b>피클(Pickle) 앱 안내</b>를 띄워요. (기본값: 뮤즈·닷 → ChatGPT, 클로드 → Claude)
+        설정은 이 브라우저(localStorage)에만 저장됩니다.
+      </p>
+      <div class="applink-grid">
+        <label class="applink-row" for="appLinkPhoebe"><span>💜 피비</span><input id="appLinkPhoebe" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="피클(Pickle) 앱 링크 — 비우면 안내만"></label>
+        <label class="applink-row" for="appLinkMuse"><span>💚 뮤즈</span><input id="appLinkMuse" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://chatgpt.com/ 또는 뮤즈 전용 GPTs URL"></label>
+        <label class="applink-row" for="appLinkDot"><span>🧡 닷</span><input id="appLinkDot" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://chatgpt.com/ 또는 닷 전용 GPTs URL"></label>
+        <label class="applink-row" for="appLinkClaude"><span>🤎 클로드</span><input id="appLinkClaude" type="text" inputmode="url" autocomplete="off" spellcheck="false" placeholder="https://claude.ai/ 또는 클로드 프로젝트 URL"></label>
+      </div>
+      <div class="modal-row">
+        <button type="button" id="appLinkSave" class="btn primary small">💾 앱 링크 저장</button>
+        <button type="button" id="appLinkReset" class="btn ghost small">↺ 기본값으로 되돌리기</button>
+      </div>
+      <div id="appLinkStatus" class="fb-status" role="status"></div>
+    </details>
+
     <details class="fb-spec">
       <summary>📄 데이터 규격 (agents/phoebe · muse · dot · claude)</summary>
       <pre id="fbSpecCode">agents/
@@ -197,6 +220,6 @@ messages/   💬 공용 대화방 (최근 50건)
     window.__officeErrors.push('promise: ' + String(e.reason));
   });
 </script>
-<script src="app.js?v=3"></script>
+<script src="app.js?v=4"></script>
 </body>
 </html>

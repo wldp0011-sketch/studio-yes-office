@@ -179,6 +179,7 @@
     cards: $('#cards'),
     editor: $('#editor'),
     editWho: $('#editWho'),
+    editAppLink: $('#editAppLink'),
     stateBtns: $$('.state-btn'),
     taskInput: $('#taskInput'),
     taskChips: $('#taskChips'),
@@ -200,6 +201,13 @@
     fbDisconnect: $('#fbDisconnect'),
     fbSample: $('#fbSample'),
     fbStatus: $('#fbStatus'),
+    appLinkPhoebe: $('#appLinkPhoebe'),
+    appLinkMuse: $('#appLinkMuse'),
+    appLinkDot: $('#appLinkDot'),
+    appLinkClaude: $('#appLinkClaude'),
+    appLinkSave: $('#appLinkSave'),
+    appLinkReset: $('#appLinkReset'),
+    appLinkStatus: $('#appLinkStatus'),
     toast: $('#toast')
   };
 
@@ -232,6 +240,17 @@
   var chatSeen = {};       // 이미 본 메시지 id
   var chatReady = false;   // 첫 스냅샷을 받았는지 (첫 로드에는 말풍선 반응 안 함)
   var chatJumpTimer = null; // 💬 대화방 바로가기 — 스크롤 뒤 입력창 포커스 예약
+
+  // ↗ 앱 열기 링크 (에이전트별 실제 AI 어플 주소 — localStorage에 저장)
+  var APP_LINK_KEY = 'studioYesOffice.appLinks.v1';
+  var DEFAULT_APP_LINKS = {
+    phoebe: '',
+    muse: 'https://chatgpt.com/',
+    dot: 'https://chatgpt.com/',
+    claude: 'https://claude.ai/'
+  };
+  var PHOEBE_APP_TOAST = '피클(Pickle) 앱에서 피비와 바로 대화해 보세요!';
+  var appLinks = loadAppLinks();
 
   // =========================================================
   //  작은 그리기 헬퍼
@@ -854,6 +873,139 @@
     toastTimer = setTimeout(function () { els.toast.classList.add('hidden'); }, ms || 2300);
   }
 
+  // ---------- ↗ 앱 열기 (에이전트별 실제 AI 어플 링크) ----------
+  function sanitizeAppUrl(raw) {
+    var u = String(raw == null ? '' : raw).trim();
+    if (!u) return '';
+    if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = 'https://' + u;
+    try {
+      var p = new URL(u);
+      if (p.protocol !== 'http:' && p.protocol !== 'https:') return null;
+      return p.href;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function loadAppLinks() {
+    var out = Object.assign({}, DEFAULT_APP_LINKS);
+    try {
+      var raw = localStorage.getItem(APP_LINK_KEY);
+      if (raw) {
+        var saved = JSON.parse(raw);
+        if (saved && typeof saved === 'object') {
+          Object.keys(DEFAULT_APP_LINKS).forEach(function (k) {
+            if (typeof saved[k] === 'string') {
+              var clean = sanitizeAppUrl(saved[k]);
+              if (clean !== null) out[k] = clean;
+            }
+          });
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function effectiveAppUrl(id) {
+    return (appLinks && appLinks[id]) ? appLinks[id] : '';
+  }
+
+  function configureAppLink(el, ag) {
+    if (!el || !ag) return;
+    var url = effectiveAppUrl(ag.id);
+    if (url) {
+      el.setAttribute('href', url);
+      el.setAttribute('target', '_blank');
+      el.setAttribute('rel', 'noopener noreferrer');
+      el.removeAttribute('role');
+      el.removeAttribute('tabindex');
+      el.classList.remove('no-url');
+      el.setAttribute('aria-label', ag.name + ' 앱 열기 (' + url + ')');
+      el.title = ag.name + ' 앱 열기 — ' + url;
+    } else {
+      el.removeAttribute('href');
+      el.removeAttribute('target');
+      el.removeAttribute('rel');
+      el.setAttribute('role', 'button');
+      el.setAttribute('tabindex', '0');
+      el.classList.add('no-url');
+      el.setAttribute('aria-label', ag.name + ' — ' + (ag.id === 'phoebe' ? PHOEBE_APP_TOAST : ag.name + ' 앱 링크가 설정되지 않았어요'));
+      el.title = ag.id === 'phoebe' ? PHOEBE_APP_TOAST : ag.name + ' 앱 링크가 비어 있어요';
+    }
+  }
+
+  function appLinkEmptyMessage(ag) {
+    return ag.id === 'phoebe'
+      ? PHOEBE_APP_TOAST
+      : ag.name + ' 앱 링크가 비어 있어요 — ⚙️ Firebase 설정 → 🔗 앱 링크 설정에서 넣어 주세요.';
+  }
+
+  function handleAppLinkClick(e, ag) {
+    e.stopPropagation();
+    if (!ag) return;
+    if (!effectiveAppUrl(ag.id)) {
+      e.preventDefault();
+      toast(appLinkEmptyMessage(ag));
+    }
+  }
+
+  function handleAppLinkKeydown(e, ag) {
+    e.stopPropagation();
+    if ((e.key === 'Enter' || e.key === ' ') && !effectiveAppUrl(ag.id)) {
+      e.preventDefault();
+      toast(appLinkEmptyMessage(ag));
+    }
+  }
+
+  function refreshAppLinks() {
+    agents.forEach(function (ag) { configureAppLink(ag.appLinkEl, ag); });
+    configureAppLink(els.editAppLink, agentById(selectedId));
+  }
+
+  function fillAppLinkInputs() {
+    var map = { phoebe: els.appLinkPhoebe, muse: els.appLinkMuse, dot: els.appLinkDot, claude: els.appLinkClaude };
+    Object.keys(map).forEach(function (k) {
+      if (map[k]) map[k].value = appLinks[k] || '';
+    });
+  }
+
+  function setAppLinkStatus(text, cls) {
+    if (!els.appLinkStatus) return;
+    els.appLinkStatus.textContent = text || '';
+    els.appLinkStatus.className = 'fb-status ' + (cls || '');
+  }
+
+  function saveAppLinkSettings() {
+    var map = { phoebe: els.appLinkPhoebe, muse: els.appLinkMuse, dot: els.appLinkDot, claude: els.appLinkClaude };
+    var names = { phoebe: '피비', muse: '뮤즈', dot: '닷', claude: '클로드' };
+    var next = {};
+    var bad = [];
+    Object.keys(map).forEach(function (k) {
+      var clean = sanitizeAppUrl(map[k] ? map[k].value : '');
+      if (clean === null) { bad.push(names[k]); return; }
+      next[k] = clean;
+    });
+    if (bad.length) {
+      setAppLinkStatus(bad.join('·') + ' 주소가 올바른 URL이 아니에요. 예: https://chatgpt.com/', 'err');
+      return;
+    }
+    appLinks = Object.assign({}, DEFAULT_APP_LINKS, next);
+    try { localStorage.setItem(APP_LINK_KEY, JSON.stringify(appLinks)); } catch (e) {}
+    fillAppLinkInputs();
+    refreshAppLinks();
+    setAppLinkStatus('저장했어요 — 카드와 빠른 편집의 ↗ 앱 열기 버튼에 바로 반영됐어요.', 'ok');
+    toast('🔗 앱 링크를 저장했어요');
+  }
+
+  function resetAppLinkSettings() {
+    appLinks = Object.assign({}, DEFAULT_APP_LINKS);
+    try { localStorage.removeItem(APP_LINK_KEY); } catch (e) {}
+    fillAppLinkInputs();
+    refreshAppLinks();
+    setAppLinkStatus('기본값으로 되돌렸어요. (뮤즈·닷 → ChatGPT, 클로드 → Claude, 피비 → 피클 앱 안내)', 'ok');
+    toast('↺ 앱 링크를 기본값으로 되돌렸어요');
+  }
+
   // ---------- 카드 · 말풍선 ----------
   function drawAvatar(cv, ag) {
     cv.width = 36;
@@ -915,9 +1067,20 @@
     duty.className = 'agent-duty';
     duty.textContent = ag.duty;
 
-    card.append(top, task, duty);
+    var actions = document.createElement('div');
+    actions.className = 'agent-actions';
+    var appLink = document.createElement('a');
+    appLink.className = 'agent-app-link';
+    appLink.textContent = '↗ 앱 열기';
+    configureAppLink(appLink, ag);
+    appLink.addEventListener('click', function (e) { handleAppLinkClick(e, ag); });
+    appLink.addEventListener('keydown', function (e) { handleAppLinkKeydown(e, ag); });
+    actions.appendChild(appLink);
+
+    card.append(top, task, duty, actions);
     card.addEventListener('click', function () { selectAgent(ag.id); });
     card.addEventListener('keydown', function (e) {
+      if (e.target !== card) return;
       if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectAgent(ag.id); }
     });
 
@@ -925,6 +1088,7 @@
     ag.card = card;
     ag.cardBadge = badge;
     ag.cardTask = task;
+    ag.appLinkEl = appLink;
     drawAvatar(cv, ag);
   }
 
@@ -1021,6 +1185,7 @@
     els.editWho.style.setProperty('--ac', ag.color);
     els.editWho.style.setProperty('--ac-l', ag.colorL);
     els.editWho.style.setProperty('--ac-d', ag.colorD);
+    configureAppLink(els.editAppLink, ag);
     els.stateBtns.forEach(function (b) {
       b.classList.toggle('active', b.dataset.state === ag.state);
     });
@@ -1757,6 +1922,8 @@
 
   function openFbModal() {
     els.fbModal.classList.remove('hidden');
+    fillAppLinkInputs();
+    setAppLinkStatus('', '');
     try {
       var saved = localStorage.getItem(FB_KEY);
       var cfg = null;
@@ -1959,6 +2126,18 @@
     });
     els.fbDisconnect.addEventListener('click', disconnectFirebase);
     els.fbSample.addEventListener('click', copySample);
+
+    // 🔗 앱 링크 설정 (에이전트별 ↗ 앱 열기 주소)
+    if (els.appLinkSave) els.appLinkSave.addEventListener('click', saveAppLinkSettings);
+    if (els.appLinkReset) els.appLinkReset.addEventListener('click', resetAppLinkSettings);
+    if (els.editAppLink) {
+      els.editAppLink.addEventListener('click', function (e) {
+        handleAppLinkClick(e, agentById(selectedId));
+      });
+      els.editAppLink.addEventListener('keydown', function (e) {
+        handleAppLinkKeydown(e, agentById(selectedId));
+      });
+    }
 
     // 💬 대화방 바로가기 버튼 — 부드럽게 스크롤 후 입력창 포커스
     if (els.btnChatJump) els.btnChatJump.addEventListener('click', jumpToChat);
