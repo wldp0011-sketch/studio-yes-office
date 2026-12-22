@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>STUDIO YES · 스튜디오 예스 — 4인 AI 가상 오피스</title>
+<meta name="description" content="STUDIO YES(스튜디오 예스)의 4인 AI 에이전트 피비 · 뮤즈 · 닷 · 클로드가 함께 일하는 아늑한 2D 픽셀 가상 오피스">
+<meta property="og:title" content="🏢 STUDIO YES · 스튜디오 예스 — 4인 AI 가상 오피스">
+<meta property="og:description" content="피비 · 뮤즈 · 닷 · 클로드의 작은 홈오피스 STUDIO YES — 상태와 할 일을 바꿔보고, 회의도 소집해 보세요!">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' fill='%23c98f5a'/%3E%3Crect x='2' y='3' width='12' height='9' fill='%23f2e2c6'/%3E%3Crect x='4' y='5' width='3' height='3' fill='%239F7AEA'/%3E%3Crect x='9' y='5' width='3' height='3' fill='%2310B981'/%3E%3Crect x='4' y='9' width='3' height='2' fill='%23F97316'/%3E%3Crect x='9' y='9' width='3' height='2' fill='%23B45309'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@latest/dist/galmuri.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-icon" aria-hidden="true">
+      <svg viewBox="0 0 11 11" width="34" height="34" shape-rendering="crispEdges">
+        <rect x="0" y="1" width="11" height="9" fill="#5b3a1e"/>
+        <rect x="1" y="2" width="9" height="7" fill="#f2e2c6"/>
+        <rect x="1" y="8" width="9" height="2" fill="#c98f5a"/>
+        <rect x="2" y="4" width="2" height="2" fill="#9F7AEA"/>
+        <rect x="4.5" y="4" width="2" height="2" fill="#10B981"/>
+        <rect x="7" y="4" width="2" height="2" fill="#F97316"/>
+        <rect x="4.5" y="6.5" width="2" height="1.5" fill="#d97706"/>
+        <rect x="0" y="0" width="11" height="1" fill="#8a5a32"/>
+      </svg>
+    </div>
+    <div class="brand-text">
+      <h1>STUDIO YES <span class="brand-kr">스튜디오 예스</span></h1>
+      <p class="brand-sub">피비 · 뮤즈 · 닷 · 클로드의 4인 AI 가상 오피스</p>
+    </div>
+  </div>
+
+  <div class="topbar-right">
+    <span id="modeBadge" class="mode-badge demo" title="지금은 브라우저 안에서만 도는 데모 모드예요">DEMO MODE</span>
+    <div class="tod-switch" role="group" aria-label="시간대 전환">
+      <button type="button" class="tod-btn active" data-tod="day">☀️ 낮</button>
+      <button type="button" class="tod-btn" data-tod="sunset">🌇 노을</button>
+      <button type="button" class="tod-btn" data-tod="night">🌙 밤</button>
+    </div>
+    <button type="button" id="btnFirebase" class="btn ghost small">⚙️ Firebase 설정</button>
+  </div>
+</header>
+
+<main class="layout">
+  <!-- ============ 왼쪽: 오피스 장면 + 액션 ============ -->
+  <section class="stage-col">
+    <div class="stage-card">
+      <div id="stage" class="stage">
+        <canvas id="office" width="480" height="300" aria-label="4명의 AI 에이전트가 일하는 2D 픽셀 오피스 장면"></canvas>
+        <div id="overlay" class="overlay" aria-hidden="false"></div>
+      </div>
+      <div class="stage-foot">
+        <span class="stage-hint">💡 캐릭터를 클릭하면 아래 <b>빠른 편집</b>에서 상태·할 일을 바꿀 수 있어요.</span>
+        <span class="stage-legend">
+          <span class="lg"><i class="dot working"></i>작업</span>
+          <span class="lg"><i class="dot thinking"></i>고민</span>
+          <span class="lg"><i class="dot done"></i>완료</span>
+          <span class="lg"><i class="dot idle"></i>휴식</span>
+          <span class="lg"><i class="dot meeting"></i>회의</span>
+        </span>
+      </div>
+    </div>
+
+    <div class="action-bar card">
+      <button type="button" id="btnMeeting" class="btn primary">📢 전체 회의 소집</button>
+      <button type="button" id="btnDemo" class="btn">▶ 데모 자동 진행</button>
+      <button type="button" id="btnReset" class="btn ghost">↺ 초기화</button>
+      <span class="action-note" id="demoNote">데모 자동 진행을 켜면 에이전트들이 알아서 일하고 쉬어요.</span>
+    </div>
+  </section>
+
+  <!-- ============ 오른쪽: 현황 패널 ============ -->
+  <aside class="panel">
+    <section class="cards-wrap card">
+      <div class="section-head">
+        <h2>🧑‍💻 오피스 현황</h2>
+        <span class="section-sub">실시간</span>
+      </div>
+      <div id="cards" class="cards"></div>
+    </section>
+
+    <section class="editor card" id="editor">
+      <div class="section-head">
+        <h2>✏️ 빠른 편집 <span id="editWho" class="edit-who">피비</span></h2>
+        <span class="section-sub">캐릭터·카드를 클릭해 선택</span>
+      </div>
+      <div class="state-btns" id="stateBtns" role="group" aria-label="상태 변경">
+        <button type="button" class="state-btn" data-state="working">💻 작업 중</button>
+        <button type="button" class="state-btn" data-state="thinking">💭 고민 중</button>
+        <button type="button" class="state-btn" data-state="done">✅ 완료</button>
+        <button type="button" class="state-btn" data-state="idle">☕ 휴식</button>
+      </div>
+      <label class="field" for="taskInput">
+        <span class="field-label">할 일 · 말풍선 문구</span>
+        <input id="taskInput" type="text" maxlength="60" autocomplete="off" placeholder="예: 쿠팡 리뷰 10건 작성 중">
+      </label>
+      <div class="chips" id="taskChips" aria-label="추천 할 일 문구"></div>
+    </section>
+
+    <section class="logcard card">
+      <div class="section-head">
+        <h2>📋 최근 오피스 활동</h2>
+        <span class="section-sub" id="logCount">0</span>
+      </div>
+      <ol id="logList" class="log-list"></ol>
+    </section>
+  </aside>
+</main>
+
+<footer class="page-foot">
+  <span>STUDIO YES · 스튜디오 예스 — made for 지예 님 · 따뜻한 우드 톤 홈오피스 🪵🐈</span>
+  <span class="foot-sep">·</span>
+  <span>순수 정적 웹앱 (HTML/CSS/JS) · GitHub Pages</span>
+</footer>
+
+<!-- ============ Firebase 설정 모달 ============ -->
+<div id="fbModal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="fbTitle">
+  <div class="modal-card card">
+    <div class="modal-head">
+      <h3 id="fbTitle">⚙️ Firebase Realtime Database 연결 <span class="modal-brand">STUDIO YES</span></h3>
+      <button type="button" id="fbClose" class="icon-btn" aria-label="닫기">✕</button>
+    </div>
+    <p class="modal-desc">
+      Firebase 콘솔 → 프로젝트 설정 → 내 앱(웹)의 <code>firebaseConfig</code>를 그대로 붙여넣고
+      <b>연결</b>을 누르면 바로 <b>LIVE 모드</b>로 바뀌어요. 설정은 이 브라우저(localStorage)에만 저장됩니다.
+    </p>
+    <label class="field" for="fbInput">
+      <span class="field-label">firebaseConfig 붙여넣기</span>
+      <textarea id="fbInput" spellcheck="false" placeholder="const firebaseConfig = {
+  apiKey: &quot;AIza...&quot;,
+  authDomain: &quot;my-office.firebaseapp.com&quot;,
+  databaseURL: &quot;https://my-office-default-rtdb.firebaseio.com&quot;,
+  projectId: &quot;my-office&quot;,
+  storageBucket: &quot;my-office.appspot.com&quot;,
+  messagingSenderId: &quot;1234567890&quot;,
+  appId: &quot;1:1234567890:web:abcdef&quot;
+};"></textarea>
+    </label>
+    <div class="modal-row">
+      <button type="button" id="fbConnect" class="btn primary">🔌 연결하고 LIVE 전환</button>
+      <button type="button" id="fbDisconnect" class="btn ghost">DEMO로 되돌리기</button>
+      <button type="button" id="fbSample" class="btn ghost">📋 현재 상태 JSON 복사</button>
+    </div>
+    <div id="fbStatus" class="fb-status" role="status"></div>
+
+    <details class="fb-spec">
+      <summary>📄 데이터 규격 (agents/phoebe · muse · dot · claude)</summary>
+      <pre id="fbSpecCode">agents/
+├── phoebe/   { "state": "working", "task": "쿠팡 리뷰 10건 작성 중", "bubble": "쿠팡 리뷰 10건 작성 중", "updatedAt": 1766372200000 }
+├── muse/     { "state": "thinking", "task": "시계 릴스 인사이트 분석 중", ... }
+├── dot/      { "state": "working", "task": "겨울 스튜 시즌메뉴 이미지 시안", ... }
+└── claude/   { "state": "working", "task": "3학년 생기부 문안 초안 작성 중", ... }
+
+state: "working" | "thinking" | "done" | "idle" | "meeting"  (한글 "작업 중" 등도 허용)
+task / bubble: 문자열 (bubble 이 있으면 말풍선에 우선 표시)
+updatedAt: epoch milliseconds (또는 ISO 날짜 문자열)</pre>
+    </details>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden" role="status"></div>
+
+<script>
+  window.__officeErrors = [];
+  window.addEventListener('error', function (e) {
+    window.__officeErrors.push(String(e.message || e.error || e));
+  });
+  window.addEventListener('unhandledrejection', function (e) {
+    window.__officeErrors.push('promise: ' + String(e.reason));
+  });
+</script>
+<script src="app.js"></script>
+</body>
+</html>
