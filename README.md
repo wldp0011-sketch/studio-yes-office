@@ -50,7 +50,7 @@
 |---|---|
 | 💜 피비 | 별도 URL 없음 — 클릭하면 "피클(Pickle) 앱에서 피비와 바로 대화해 보세요!" 토스트 안내 (URL을 설정하면 그 주소로 이동) |
 | 💚 뮤즈 | `https://chatgpt.com/` (모바일은 ChatGPT 앱으로 열림) |
-| 🧡 닷 | `https://chatgpt.com/` (모바일은 ChatGPT 앱으로 열림) |
+| 🧡 닷 | `https://chatgpt.com/dots/4a3dfa7f80472c9dbdca9ce773bbf5b8cf0c9b16f0975369ce3d69b0a054be1d~6b2a1f05e01c81989ec135a5ff3992db` (닷 전용 링크) |
 | 🤎 클로드 | `https://claude.ai/` (모바일은 Claude 앱으로 열림) |
 
 주소는 **⚙️ Firebase 설정 → 🔗 앱 링크 설정**에서 에이전트별로 바꾸고 저장할 수 있어요(예: 뮤즈 전용 GPTs URL, 클로드 프로젝트 URL).
