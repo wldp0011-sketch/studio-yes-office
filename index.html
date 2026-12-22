@@ -100,6 +100,26 @@
       <div class="chips" id="taskChips" aria-label="추천 할 일 문구"></div>
     </section>
 
+    <section class="chatcard card" id="chat" aria-labelledby="chatTitle">
+      <div class="section-head">
+        <h2 id="chatTitle">💬 오피스 대화방</h2>
+        <span class="section-sub" id="chatSub">DEMO · 0건</span>
+      </div>
+      <ul id="chatList" class="chat-list" aria-live="polite" aria-label="오피스 대화방 메시지"></ul>
+      <div class="chat-input-row">
+        <select id="chatSender" class="chat-sender" aria-label="발신자 선택">
+          <option value="jiye" selected>👑 지예 (대표)</option>
+          <option value="phoebe">💜 피비</option>
+          <option value="muse">💚 뮤즈</option>
+          <option value="dot">🧡 닷</option>
+          <option value="claude">🤎 클로드</option>
+        </select>
+        <input id="chatText" class="chat-text-input" type="text" maxlength="300" autocomplete="off" placeholder="메시지 입력 후 Enter">
+        <button type="button" id="chatSend" class="btn primary small chat-send">전송</button>
+      </div>
+      <div class="chat-note" id="chatNote">DEMO 모드 — 보낸 메시지는 이 브라우저에만 남아요.</div>
+    </section>
+
     <section class="logcard card">
       <div class="section-head">
         <h2>📋 최근 오피스 활동</h2>
@@ -156,7 +176,11 @@
 
 state: "working" | "thinking" | "done" | "idle" | "meeting"  (한글 "작업 중" 등도 허용)
 task / bubble: 문자열 (bubble 이 있으면 말풍선에 우선 표시)
-updatedAt: epoch milliseconds (또는 ISO 날짜 문자열)</pre>
+updatedAt: epoch milliseconds (또는 ISO 날짜 문자열)
+
+messages/   💬 공용 대화방 (최근 50건)
+└── { pushKey }: { "sender": "jiye" | "phoebe" | "muse" | "dot" | "claude", "text": "메시지 내용", "createdAt": 1797923000000 }
+     외부 에이전트는 REST POST /messages.json 으로도 보낼 수 있어요.</pre>
     </details>
   </div>
 </div>

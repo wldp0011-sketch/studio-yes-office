@@ -33,6 +33,7 @@
 | ▶ 데모 자동 진행 | 3초마다 무작위 에이전트의 상태·할 일이 시나리오대로 바뀜 (다시 누르면 일시정지) |
 | ↺ 초기화 | 상태·할 일·위치를 처음 상태로 되돌림 |
 | 📋 최근 오피스 활동 | 상태 변경·할 일 변경·회의·LIVE 업데이트 타임라인 (최신 48건) |
+| 💬 오피스 대화방 | 지예 님과 4인 에이전트가 함께 쓰는 실시간 공용 대화방 — 발신자 선택(지예 대표 기본)·메시지 입력·Enter 전송, 최신 50건 표시, 새 메시지 자동 스크롤 |
 
 ### 자율 동작 (DEMO)
 - `작업 중`·`고민 중`인 에이전트가 가끔 **라운지로 스트레칭** 갔다가 약 5초 뒤 자리로 돌아옵니다.
@@ -84,7 +85,30 @@
 - LIVE 모드에서 화면의 상태 버튼·할 일 입력을 바꾸면 `agents/{id}`에 `{ state, task, bubble, updatedAt }`를 자동으로 씁니다.
 - Firebase에서 값을 바꾸면 화면의 카드·말풍선·캐릭터 위치가 실시간으로 따라 움직입니다.
 
-### 4) Realtime Database 규칙 예시
+### 4) 공용 대화방 (`/messages`)
+
+오른쪽 패널의 **💬 오피스 대화방**은 Firebase `messages` 경로를 `limitToLast(50)`으로 구독합니다.
+
+- **LIVE 모드**: 메시지를 보내면 `fb.db.ref('messages').push({ sender, text, createdAt })`로 저장되고, 다른 기기·외부 에이전트가 보낸 메시지도 실시간으로 나타납니다.
+- **DEMO 모드**: 보낸 메시지는 이 브라우저 메모리에만 남고, 입력창 아래에 안내 문구가 표시됩니다.
+- 새 에이전트 메시지가 도착하면 해당 캐릭터 말풍선이 약 5초간 그 내용을 보여주고 `📋 최근 오피스 활동`에도 남습니다.
+- 발신자 뱃지: 지예 = 골드 `👑 지예 대표님`, 피비 = 보라, 뮤즈 = 민트, 닷 = 오렌지, 클로드 = 브라운.
+
+외부 에이전트에서 REST API로 보내기:
+
+```bash
+curl -s -X POST -H "Content-Type: application/json" \
+  -d '{"sender":"muse","text":"인사이트 정리 끝났어요!","createdAt":'$(date +%s000)'}' \
+  https://studio-yes-office-default-rtdb.firebaseio.com/messages.json
+```
+
+| 필드 | 타입 | 설명 |
+|---|---|---|
+| `sender` | string | `"jiye"` \| `"phoebe"` \| `"muse"` \| `"dot"` \| `"claude"` (한글 이름도 인식) |
+| `text` | string | 메시지 내용 (최대 300자 권장) |
+| `createdAt` | number | epoch milliseconds (ISO 날짜 문자열도 허용) |
+
+### 5) Realtime Database 규칙 예시
 
 테스트용(개인용, 비공개 URL 공유 전용):
 
@@ -92,6 +116,10 @@
 {
   "rules": {
     "agents": {
+      ".read": true,
+      ".write": true
+    },
+    "messages": {
       ".read": true,
       ".write": true
     }
@@ -130,6 +158,7 @@ python3 -m http.server 8000
 | `applyState()` / `setTask()` | 상태·할 일 변경 → 카드·말풍선·편집 패널·Firebase 동기화 |
 | `startMeeting()` / `endMeeting()` | 전체 회의 소집·자동/수동 종료 |
 | `connectFirebase()` / `applyRemote()` / `pushAgent()` | Realtime Database 구독·발행, `DEMO`/`CONNECTING`/`LIVE` 전환 |
+| `parseChat()` / `renderChat()` / `sendChat()` | 💬 공용 대화방 — `messages` 최신 50건 구독·렌더링·전송, 새 에이전트 메시지 말풍선 반응 |
 | `window.__officeErrors` | 런타임 오류 모아 두는 디버그 배열(브라우저 콘솔 확인용) |
 
 ---

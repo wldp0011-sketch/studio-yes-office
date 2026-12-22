@@ -124,6 +124,25 @@
     return null;
   }
 
+  // ---------- 공용 대화방 발신자 메타 ----------
+  var CHAT_SENDERS = {
+    jiye: {
+      name: '지예', badge: '👑 지예 대표님', emoji: '👑', isOwner: true, agentId: null,
+      color: '#D4A017', colorL: '#FFF4CC', colorD: '#7a5500'
+    }
+  };
+  var CHAT_EMOJI = { phoebe: '💜', muse: '💚', dot: '🧡', claude: '🤎' };
+  AGENTS.forEach(function (def) {
+    CHAT_SENDERS[def.id] = {
+      name: def.name, badge: CHAT_EMOJI[def.id] + ' ' + def.name, emoji: CHAT_EMOJI[def.id], isOwner: false,
+      agentId: def.id, color: def.color, colorL: def.colorL, colorD: def.colorD
+    };
+  });
+  var CHAT_ALIASES = {
+    '지예': 'jiye', '대표': 'jiye', '대표님': 'jiye',
+    '피비': 'phoebe', '뮤즈': 'muse', '닷': 'dot', '클로드': 'claude'
+  };
+
   // ---------- 시간대 팔레트 ----------
   var TOD = {
     day: {
@@ -165,6 +184,12 @@
     taskChips: $('#taskChips'),
     logList: $('#logList'),
     logCount: $('#logCount'),
+    chatList: $('#chatList'),
+    chatSub: $('#chatSub'),
+    chatSender: $('#chatSender'),
+    chatText: $('#chatText'),
+    chatSend: $('#chatSend'),
+    chatNote: $('#chatNote'),
     fbModal: $('#fbModal'),
     fbClose: $('#fbClose'),
     fbInput: $('#fbInput'),
@@ -197,7 +222,12 @@
     messagingSenderId: '636419546700',
     appId: '1:636419546700:web:e8b4b37e53c231a1dc9ee9'
   };
-  var fb = { mode: 'demo', app: null, db: null, ref: null, infoRef: null, valueRef: null, _timer: null };
+  var fb = { mode: 'demo', app: null, db: null, ref: null, infoRef: null, valueRef: null, chatRef: null, _timer: null };
+
+  // 대화방 상태
+  var chatMessages = [];   // [{ id, sender, text, createdAt }] — 최신 50건, 오래된 순
+  var chatSeen = {};       // 이미 본 메시지 id
+  var chatReady = false;   // 첫 스냅샷을 받았는지 (첫 로드에는 말풍선 반응 안 함)
 
   // =========================================================
   //  작은 그리기 헬퍼
@@ -925,14 +955,16 @@
 
   function updateBubble(ag, pop) {
     var meta = STATE_META[ag.state] || STATE_META.working;
-    var text = (ag.bubble || ag.task || '').trim() || '할 일을 적어 보세요';
+    var chatTmp = ag._chatTmp || null;
+    var text = (chatTmp || ag.bubble || ag.task || '').trim() || '할 일을 적어 보세요';
     var b = ag.bubbleEl;
     b.dataset.state = ag.state;
     b.classList.remove('hidden');
     b.textContent = '';
     var ico = document.createElement('span');
     ico.className = 'b-ico';
-    ico.textContent = meta.icon;
+    ico.textContent = chatTmp ? '💬' : meta.icon;
+    if (chatTmp) b.dataset.chat = '1'; else delete b.dataset.chat;
     b.append(ico, document.createTextNode(text));
     b.setAttribute('aria-label', ag.name + ' · ' + meta.label + ' — ' + text);
     if (pop) {
@@ -1222,7 +1254,9 @@
       b.title = 'Firebase Realtime Database와 실시간 연결 중이에요';
       if (demoOn) stopDemo(true);
       els.demoNote.textContent = 'LIVE 모드예요 — Firebase의 agents 데이터를 실시간으로 따라가요.';
+      updateChatNote();
     } else if (mode === 'connecting') {
+      updateChatNote();
       b.classList.add('connecting');
       b.textContent = 'CONNECTING…';
       b.title = 'Firebase에 연결하는 중이에요';
@@ -1231,6 +1265,7 @@
       b.textContent = 'DEMO MODE';
       b.title = '지금은 브라우저 안에서만 도는 데모 모드예요';
       if (!demoOn) els.demoNote.textContent = '데모 자동 진행을 켜면 에이전트들이 알아서 일하고 쉬어요.';
+      updateChatNote();
     }
   }
 
@@ -1280,8 +1315,10 @@
   function detachFirebase() {
     try { if (fb.valueRef) fb.valueRef.off(); } catch (e) {}
     try { if (fb.infoRef) fb.infoRef.off(); } catch (e) {}
+    try { if (fb.chatRef) fb.chatRef.off(); } catch (e) {}
     fb.valueRef = null;
     fb.infoRef = null;
+    fb.chatRef = null;
     fb.ref = null;
     fb.db = null;
     if (fb.app) {
@@ -1329,6 +1366,16 @@
       fb.db = window.firebase.database(fb.app);
       fb.ref = fb.db.ref('agents');
       fb.infoRef = fb.db.ref('.info/connected');
+
+      // 💬 공용 대화방 구독 — 최근 50건 (외부 에이전트의 REST POST도 바로 반영)
+      fb.chatRef = fb.db.ref('messages').limitToLast(50);
+      fb.chatRef.on('value', function (snap) {
+        if (seq !== connectSeq) return;
+        onChatValue(snap);
+      }, function (err) {
+        if (seq !== connectSeq) return;
+        chatNoteError(err);
+      });
 
       var markLive = function () {
         if (seq !== connectSeq) return;
@@ -1469,6 +1516,192 @@
     } else {
       fallbackCopy(json, done);
     }
+  }
+
+  // =========================================================
+  //  💬 오피스 공용 대화방
+  // =========================================================
+  function normalizeSender(s) {
+    if (typeof s !== 'string') return 'phoebe';
+    var raw = s.trim();
+    if (!raw) return 'phoebe';
+    var k = raw.toLowerCase();
+    if (CHAT_SENDERS[k]) return k;
+    if (CHAT_ALIASES[raw]) return CHAT_ALIASES[raw];
+    return raw.slice(0, 24);
+  }
+
+  function chatMetaFor(m) {
+    var meta = CHAT_SENDERS[m.sender];
+    if (meta) return meta;
+    return { name: m.sender, badge: '👤 ' + m.sender, emoji: '👤', isOwner: false, agentId: null, color: '#a58a68', colorL: '#f6ecd9', colorD: '#5b4630' };
+  }
+
+  function parseChat(val) {
+    var out = [];
+    if (val && typeof val === 'object') {
+      Object.keys(val).forEach(function (k) {
+        var v = val[k];
+        if (typeof v === 'string') v = { text: v };
+        if (!v || typeof v !== 'object') return;
+        var text = typeof v.text === 'string' ? v.text.trim() : '';
+        if (!text) return;
+        var ts = v.createdAt;
+        if (typeof ts === 'string') { var p = Date.parse(ts); ts = isNaN(p) ? 0 : p; }
+        if (typeof ts !== 'number' || !isFinite(ts)) ts = 0;
+        out.push({ id: k, sender: normalizeSender(v.sender), text: text.slice(0, 500), createdAt: ts });
+      });
+    }
+    out.sort(function (a, b) {
+      return (a.createdAt - b.createdAt) || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+    });
+    return out.slice(-50);
+  }
+
+  function renderChat(scrollToBottom) {
+    var list = els.chatList;
+    if (!list) return;
+    var nearBottom = list.scrollTop + list.clientHeight >= list.scrollHeight - 28;
+    list.textContent = '';
+    if (!chatMessages.length) {
+      var empty = document.createElement('li');
+      empty.className = 'chat-empty';
+      empty.textContent = '아직 대화가 없어요. 첫 메시지를 남겨 보세요 💬';
+      list.appendChild(empty);
+    } else {
+      chatMessages.forEach(function (m) {
+        var meta = chatMetaFor(m);
+        var li = document.createElement('li');
+        li.className = 'chat-msg' + (meta.isOwner ? ' jiye' : '');
+        li.dataset.sender = m.sender;
+        li.style.setProperty('--ac', meta.color);
+        li.style.setProperty('--ac-l', meta.colorL);
+        li.style.setProperty('--ac-d', meta.colorD);
+
+        var row = document.createElement('div');
+        row.className = 'chat-meta';
+        var badge = document.createElement('span');
+        badge.className = 'chat-badge';
+        badge.textContent = meta.badge;
+        var time = document.createElement('span');
+        time.className = 'chat-time';
+        time.textContent = m.createdAt ? fmtTime(m.createdAt) : '--:--';
+        if (meta.isOwner) row.append(time, badge); else row.append(badge, time);
+
+        var txt = document.createElement('p');
+        txt.className = 'chat-text';
+        txt.textContent = m.text;
+
+        li.append(row, txt);
+        list.appendChild(li);
+      });
+    }
+    if (els.chatSub) {
+      els.chatSub.textContent = (fb.mode === 'live' ? 'LIVE' : fb.mode === 'connecting' ? '연결 중' : 'DEMO') + ' · ' + chatMessages.length + '건';
+    }
+    if (scrollToBottom || nearBottom) list.scrollTop = list.scrollHeight;
+  }
+
+  function updateChatNote() {
+    var note = els.chatNote;
+    if (!note) return;
+    note.classList.remove('live', 'err');
+    if (fb.mode === 'live') {
+      note.classList.add('live');
+      note.textContent = '🔥 LIVE — 오피스 모두와 실시간으로 함께 보는 대화방이에요.';
+    } else if (fb.mode === 'connecting') {
+      note.textContent = 'Firebase에 연결하는 중…';
+    } else {
+      note.textContent = 'DEMO 모드 — 보낸 메시지는 이 브라우저에만 남아요.';
+    }
+    renderChat(false);
+  }
+
+  function chatNoteError(err) {
+    if (!els.chatNote) return;
+    els.chatNote.classList.remove('live');
+    els.chatNote.classList.add('err');
+    els.chatNote.textContent = '대화방을 불러오지 못했어요 — ' + (err && err.message ? err.message : err);
+  }
+
+  // 새 에이전트 메시지가 오면 말풍선을 잠깐 그 내용으로 바꿔 준다 (과하지 않게 5초)
+  function showChatBubble(ag, text) {
+    if (ag._chatTimer) clearTimeout(ag._chatTimer);
+    ag._chatTmp = text;
+    updateBubble(ag, true);
+    ag._chatTimer = setTimeout(function () {
+      ag._chatTimer = null;
+      ag._chatTmp = null;
+      updateBubble(ag, false);
+    }, 5200);
+  }
+
+  function reactToChat(m) {
+    var meta = chatMetaFor(m);
+    var shortText = m.text.length > 40 ? m.text.slice(0, 40) + '…' : m.text;
+    if (meta.agentId) {
+      var ag = agentById(meta.agentId);
+      if (!ag) return;
+      addLog(ag, '💬 ' + shortText);
+      showChatBubble(ag, shortText);
+    } else {
+      addLog(null, '💬 지예 대표님 — ' + shortText);
+    }
+  }
+
+  function onChatValue(snap) {
+    var parsed = parseChat(snap.val());
+    var fresh = [];
+    if (chatReady) {
+      parsed.forEach(function (m) {
+        if (!chatSeen[m.id]) fresh.push(m);
+      });
+    }
+    parsed.forEach(function (m) { chatSeen[m.id] = true; });
+    chatReady = true;
+    chatMessages = parsed;
+    renderChat(true);
+    fresh.forEach(function (m) { reactToChat(m); });
+  }
+
+  function sendChat() {
+    if (!els.chatText) return;
+    var text = els.chatText.value.trim();
+    if (!text) { els.chatText.focus(); return; }
+    text = text.slice(0, 300);
+    var sender = normalizeSender(els.chatSender.value);
+    var createdAt = Date.now();
+    var payload = { sender: sender, text: text, createdAt: createdAt };
+
+    if (fb.mode === 'live' && fb.db) {
+      els.chatText.value = '';
+      try {
+        var pushed = fb.db.ref('messages').push(payload);
+        if (pushed && typeof pushed.catch === 'function') {
+          pushed.catch(function (err) {
+            toast('메시지를 보내지 못했어요 — ' + (err && err.message ? err.message : err));
+            if (!els.chatText.value.trim()) els.chatText.value = text;
+          });
+        }
+      } catch (e) {
+        toast('메시지를 보내지 못했어요 — ' + (e && e.message ? e.message : e));
+        if (!els.chatText.value.trim()) els.chatText.value = text;
+      }
+    } else {
+      // DEMO 모드: 이 브라우저 메모리에만 추가
+      var local = {
+        id: 'local-' + createdAt + '-' + Math.random().toString(36).slice(2, 7),
+        sender: sender, text: text, createdAt: createdAt
+      };
+      chatSeen[local.id] = true;
+      chatReady = true;
+      chatMessages.push(local);
+      if (chatMessages.length > 50) chatMessages = chatMessages.slice(-50);
+      els.chatText.value = '';
+      renderChat(true);
+      reactToChat(local);
+    }
+    els.chatText.focus();
   }
 
   function openFbModal() {
@@ -1675,6 +1908,16 @@
     });
     els.fbDisconnect.addEventListener('click', disconnectFirebase);
     els.fbSample.addEventListener('click', copySample);
+
+    // 💬 대화방 입력 — Enter 전송
+    els.chatSend.addEventListener('click', sendChat);
+    els.chatText.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' && !e.isComposing) {
+        e.preventDefault();
+        sendChat();
+      }
+    });
+    els.chatSender.addEventListener('change', function () { els.chatText.focus(); });
   }
 
   function init() {
@@ -1695,6 +1938,12 @@
     agents.forEach(function (ag) {
       addLog(ag, '출근 · ' + STATE_META[ag.state].label + ' — ' + ag.task);
     });
+
+    chatMessages = [];
+    chatSeen = {};
+    chatReady = false;
+    renderChat(false);
+    updateChatNote();
 
     // 웹폰트(Galmuri) 로드 후 간판·말풍선 폰트 반영을 위해 배경 다시 그리기
     if (document.fonts && document.fonts.ready) {
