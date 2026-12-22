@@ -37,7 +37,7 @@
       duty: '일정·할 일 · 배민/쿠팡이츠 답글 · 쿠팡 리뷰·이벤트 · 노션 정리 · 릴스 캡션',
       color: '#9F7AEA', colorL: '#EDE7FF', colorD: '#6d4fc0', hair: '#8a6fe0',
       deskX: 16, seatX: 46,
-      lounge: { x: 100, y: 262 }, meet: { x: 198, y: 264 },
+      lounge: { x: 100, y: 262 }, meet: { x: 204, y: 268 },
       init: { state: 'working', task: '쿠팡 리뷰 10건 작성 중' },
       chips: ['쿠팡 리뷰 10건 작성 중', '예스플리즈 배민·쿠팡이츠 답글 정리', '오늘 일정·할 일 확인 중', '노션 가계부 정리 중', '릴스 캡션 마무리 중'],
       demo: [
@@ -54,7 +54,7 @@
       duty: '인스타 인사이트 공유·분석 · 네이버 스마트플레이스 리뷰 · 네이버 블로그',
       color: '#10B981', colorL: '#DCF7EC', colorD: '#0b7f5b', hair: '#16a37d',
       deskX: 110, seatX: 140,
-      lounge: { x: 136, y: 262 }, meet: { x: 240, y: 282 },
+      lounge: { x: 136, y: 262 }, meet: { x: 216, y: 228 },
       init: { state: 'thinking', task: '시계 릴스 인사이트 분석 중' },
       chips: ['시계 릴스 인사이트 분석 중', '인스타 인사이트 정리 중', '네이버 스마트플레이스 리뷰 답글', '네이버 블로그 임시저장 점검', '인스타 주간 지표 정리 중'],
       demo: [
@@ -71,7 +71,7 @@
       duty: '집핀 & 예스플리즈 시즌메뉴 기획 · 이미지 생성 · 릴스 기획',
       color: '#F97316', colorL: '#FFEBD9', colorD: '#c05a0e', hair: '#e2661a',
       deskX: 288, seatX: 318,
-      lounge: { x: 60, y: 276 }, meet: { x: 282, y: 264 },
+      lounge: { x: 60, y: 276 }, meet: { x: 276, y: 268 },
       init: { state: 'working', task: '겨울 스튜 시즌메뉴 이미지 시안' },
       chips: ['겨울 스튜 시즌메뉴 이미지 시안', '집핀 크리스마스 릴스 기획 중', '예스플리즈 메뉴 이미지 생성 중', '집핀 DIY 콘텐츠 기획 중', '미리캔버스 요소 아이디어 중'],
       demo: [
@@ -88,7 +88,7 @@
       duty: '공문·교재·생기부 등 긴 문서 초안 작성 · 학교 업무',
       color: '#B45309', colorL: '#FDEFCB', colorD: '#8a3f07', hair: '#8a4b16',
       deskX: 382, seatX: 412,
-      lounge: { x: 172, y: 276 }, meet: { x: 240, y: 222 },
+      lounge: { x: 172, y: 276 }, meet: { x: 264, y: 228 },
       init: { state: 'working', task: '3학년 생기부 문안 초안 작성 중' },
       chips: ['3학년 생기부 문안 초안 작성 중', '건축구조 교재 편집 중', '산학겸임 공문 초안 작성 중', '학교 행사 안내문 작성 중', '2027 입학 자료 정리 중'],
       demo: [
@@ -1057,7 +1057,7 @@
       ag.breaking = false;
       ag.state = 'meeting';
       ag.task = '전체 회의 중 · 오늘 업무 공유';
-      ag.bubble = ag.task;
+      ag.bubble = '회의 중!';
       moveTo(ag, ag.meet.x, ag.meet.y);
       refreshAgent(ag, { pop: true });
     });
