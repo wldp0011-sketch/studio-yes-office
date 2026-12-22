@@ -176,6 +176,51 @@ button { cursor: pointer; }
   box-shadow: 0 2px 0 #3a2512;
 }
 
+/* 💬 헤더 대화방 바로가기 버튼 */
+.chat-jump {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: bold;
+  min-height: 30px;
+}
+
+.chat-jump-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 17px;
+  height: 17px;
+  padding: 0 4px;
+  border-radius: 9px;
+  background: var(--brown);
+  color: #fff3dd;
+  font-size: 10px;
+  font-weight: normal;
+  line-height: 1;
+}
+
+.chat-jump-count[hidden] { display: none; }
+
+.chat-jump.has-new::after {
+  content: '';
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #e5484d;
+  border: 2px solid #fff8ea;
+  animation: chat-new-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes chat-new-pulse {
+  0%, 100% { transform: scale(1); opacity: 1; }
+  50% { transform: scale(1.25); opacity: 0.75; }
+}
+
 /* ---------- 공통 버튼/카드 ---------- */
 .btn {
   border: 2px solid var(--brown);
@@ -945,6 +990,7 @@ button { cursor: pointer; }
   .action-bar .btn { flex: 1 1 auto; }
   .chat-list { max-height: 210px; }
   .chat-sender { flex: 1 1 100%; }
+  .chat-jump { padding: 6px 11px; min-height: 34px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

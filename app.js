@@ -184,8 +184,11 @@
     taskChips: $('#taskChips'),
     logList: $('#logList'),
     logCount: $('#logCount'),
+    chatSection: $('#chat'),
     chatList: $('#chatList'),
     chatSub: $('#chatSub'),
+    btnChatJump: $('#btnChatJump'),
+    chatJumpCount: $('#chatJumpCount'),
     chatSender: $('#chatSender'),
     chatText: $('#chatText'),
     chatSend: $('#chatSend'),
@@ -228,6 +231,7 @@
   var chatMessages = [];   // [{ id, sender, text, createdAt }] — 최신 50건, 오래된 순
   var chatSeen = {};       // 이미 본 메시지 id
   var chatReady = false;   // 첫 스냅샷을 받았는지 (첫 로드에는 말풍선 반응 안 함)
+  var chatJumpTimer = null; // 💬 대화방 바로가기 — 스크롤 뒤 입력창 포커스 예약
 
   // =========================================================
   //  작은 그리기 헬퍼
@@ -1599,7 +1603,48 @@
     if (els.chatSub) {
       els.chatSub.textContent = (fb.mode === 'live' ? 'LIVE' : fb.mode === 'connecting' ? '연결 중' : 'DEMO') + ' · ' + chatMessages.length + '건';
     }
+    updateChatJumpBadge();
     if (scrollToBottom || nearBottom) list.scrollTop = list.scrollHeight;
+  }
+
+  // ---------- 💬 대화방 바로가기 (헤더 버튼) ----------
+  function updateChatJumpBadge() {
+    if (!els.chatJumpCount) return;
+    var n = chatMessages.length;
+    els.chatJumpCount.textContent = n > 99 ? '99+' : String(n);
+    if (n > 0) els.chatJumpCount.removeAttribute('hidden');
+    else els.chatJumpCount.setAttribute('hidden', '');
+  }
+
+  function clearChatNew() {
+    if (els.btnChatJump) els.btnChatJump.classList.remove('has-new');
+  }
+
+  function isChatVisible() {
+    var sec = els.chatSection;
+    if (!sec) return false;
+    var r = sec.getBoundingClientRect();
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    var visible = Math.min(r.bottom, vh) - Math.max(r.top, 0);
+    return visible > Math.min(r.height, vh) * 0.5;
+  }
+
+  function jumpToChat() {
+    var sec = els.chatSection;
+    if (!sec) return;
+    clearChatNew();
+    try {
+      sec.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    } catch (e) {
+      sec.scrollIntoView();
+    }
+    if (chatJumpTimer) clearTimeout(chatJumpTimer);
+    chatJumpTimer = setTimeout(function () {
+      chatJumpTimer = null;
+      if (els.chatText) {
+        try { els.chatText.focus({ preventScroll: true }); } catch (e) { els.chatText.focus(); }
+      }
+    }, 480);
   }
 
   function updateChatNote() {
@@ -1661,6 +1706,10 @@
     chatReady = true;
     chatMessages = parsed;
     renderChat(true);
+    var hasIncoming = fresh.some(function (m) { return !chatMetaFor(m).isOwner; });
+    if (hasIncoming && !isChatVisible() && document.activeElement !== els.chatText) {
+      if (els.btnChatJump) els.btnChatJump.classList.add('has-new');
+    }
     fresh.forEach(function (m) { reactToChat(m); });
   }
 
@@ -1698,9 +1747,11 @@
       chatMessages.push(local);
       if (chatMessages.length > 50) chatMessages = chatMessages.slice(-50);
       els.chatText.value = '';
+      clearChatNew();
       renderChat(true);
       reactToChat(local);
     }
+    clearChatNew();
     els.chatText.focus();
   }
 
@@ -1908,6 +1959,10 @@
     });
     els.fbDisconnect.addEventListener('click', disconnectFirebase);
     els.fbSample.addEventListener('click', copySample);
+
+    // 💬 대화방 바로가기 버튼 — 부드럽게 스크롤 후 입력창 포커스
+    if (els.btnChatJump) els.btnChatJump.addEventListener('click', jumpToChat);
+    if (els.chatText) els.chatText.addEventListener('focus', clearChatNew);
 
     // 💬 대화방 입력 — Enter 전송
     els.chatSend.addEventListener('click', sendChat);
