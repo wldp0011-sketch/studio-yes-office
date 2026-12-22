@@ -245,7 +245,7 @@
   var APP_LINK_KEY = 'studioYesOffice.appLinks.v1';
   var DEFAULT_APP_LINKS = {
     phoebe: '',
-    muse: 'https://chatgpt.com/',
+    muse: 'https://muse.ai/',
     dot: 'https://chatgpt.com/dots/4a3dfa7f80472c9dbdca9ce773bbf5b8cf0c9b16f0975369ce3d69b0a054be1d~6b2a1f05e01c81989ec135a5ff3992db',
     claude: 'https://claude.ai/'
   };
@@ -1002,7 +1002,7 @@
     try { localStorage.removeItem(APP_LINK_KEY); } catch (e) {}
     fillAppLinkInputs();
     refreshAppLinks();
-    setAppLinkStatus('기본값으로 되돌렸어요. (뮤즈 → ChatGPT, 닷 → 닷 전용 링크, 클로드 → Claude, 피비 → 피클 앱 안내)', 'ok');
+    setAppLinkStatus('기본값으로 되돌렸어요. (뮤즈 → muse.ai, 닷 → 닷 전용 링크, 클로드 → Claude, 피비 → 피클 앱 안내)', 'ok');
     toast('↺ 앱 링크를 기본값으로 되돌렸어요');
   }
 
